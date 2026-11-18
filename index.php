@@ -41,4 +41,7 @@ if (!is_callable([$controller, $action])) {
     showError(404, "No existe la action \"" . $action . "\" en " . $nombre_controller);
 }
 
+if ($action == "api" && $action == "index") {
+    header("Content-Type: application/json; charset=utf-8");
+}
 $controller->$action();

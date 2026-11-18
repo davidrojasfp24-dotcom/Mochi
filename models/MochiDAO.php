@@ -4,6 +4,7 @@ include_once("models/Mochi.php");
 
 class MochiDAO
 {
+
     public static function getAll()
     {
         $con = DataBase::connect();
@@ -13,6 +14,24 @@ class MochiDAO
 
         $productos = [];
         while ($producto = $result->fetch_object("Mochi")) {
+            $productos[] = $producto;
+        }
+
+        $stmt->close();
+        $con->close();
+
+        return $productos;
+    }
+
+    public static function getAllJson()
+    {
+        $con = DataBase::connect();
+        $stmt = $con->prepare("SELECT * FROM productos");
+        $stmt->execute();
+        $result = $stmt->get_result();
+
+        $productos = [];
+        while ($producto = $result->fetch_assoc()) {
             $productos[] = $producto;
         }
 
@@ -54,7 +73,6 @@ class MochiDAO
             $imagen = null;
         }
 
-        // Tipos: i (int), s (string), s (string), d (double), s (string), i (int) -> "issdsi"
         $stmt->bind_param("issdsi", $categoria_id, $nombre, $descripcion, $precio, $imagen, $activo);
         $stmt->execute();
         $stmt->close();
@@ -92,5 +110,25 @@ class MochiDAO
 
         $stmt->close();
         $con->close();
+    }
+
+    // Obtener los IDs de los ingredientes que ya tiene un producto
+    public static function getIngredientesIdsByProductoId($producto_id)
+    {
+        $con = DataBase::connect();
+        $stmt = $con->prepare("SELECT ingrediente_id FROM producto_ingrediente WHERE producto_id = ?");
+        $stmt->bind_param("i", $producto_id);
+        $stmt->execute();
+        $result = $stmt->get_result();
+
+        $ids = [];
+        while ($row = $result->fetch_assoc()) {
+            $ids[] = (int) $row['ingrediente_id'];
+        }
+
+        $stmt->close();
+        $con->close();
+
+        return $ids;
     }
 }

@@ -2,9 +2,12 @@
 
 include_once("models/MochiDAO.php");
 include_once("models/Mochi.php");
+include_once("models/IngredienteDAO.php"); 
+include_once("models/Ingrediente.php");
 
 class productoController
 {
+
     public function index()
     {
         $productos = MochiDAO::getAll();
@@ -27,7 +30,6 @@ class productoController
         $imagen = isset($_POST['imagen']) ? trim($_POST['imagen']) : '';
         $activo = isset($_POST['activo']) ? 1 : 0;
 
-        // Validaciones: aseguramos que la categoría sea numérica, nombre no esté vacío y el precio sea válido
         if ($categoria_id === '' || !ctype_digit((string) $categoria_id) || $nombre === '' || !is_numeric($precio) || $precio < 0) {
             header('Location:?controller=producto&action=create');
             exit;
@@ -58,13 +60,26 @@ class productoController
             exit;
         }
 
-        $producto = MochiDAO::getById((int) $_GET['id']);
+        $id = (int) $_GET['id'];
+        $producto = MochiDAO::getById($id);
+        
         if ($producto === null) {
             header('Location:?controller=producto');
             exit;
         }
 
+        $ingredientesDisponibles = IngredienteDAO::getAll();
+        $ingredientesAsociados = MochiDAO::getIngredientesIdsByProductoId($id);
+
         $view = "views/productos/show.php";
         include_once 'views/main.php';
     }
+
+    public function api(){
+        $metodo = $_SERVER['REQUEST_METHOD'];
+        $productos = MochiDAO::getAllJson();
+        echo json_encode($productos);
+    }
+
+    
 }
