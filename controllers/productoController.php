@@ -77,8 +77,21 @@ class productoController
 
     public function api(){
         $metodo = $_SERVER['REQUEST_METHOD'];
-        $productos = MochiDAO::getAllJson();
-        echo json_encode($productos);
+        if ($metodo == "GET") {
+            $productos = MochiDAO::getAllJson();
+            echo json_encode($productos);
+        } else if ($metodo == "DELETE") {
+            $datos = json_decode(file_get_contents('php://input'), true);
+            if (!isset($datos['id']) || !ctype_digit((string) $datos['id'])) {
+                http_response_code(400);
+                echo json_encode(["error" => "ID no válido"]);
+                return;
+            }
+            MochiDAO::destroy((int) $datos['id']);
+            http_response_code(200);
+            echo json_encode(["mensaje" => "Eliminado"]);
+        }
+        
     }
 
     

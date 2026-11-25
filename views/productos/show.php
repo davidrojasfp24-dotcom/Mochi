@@ -4,7 +4,6 @@
 <p><strong>Nombre:</strong> <?= htmlspecialchars($producto->getNombre(), ENT_QUOTES, 'UTF-8') ?></p>
 <p><strong>Precio base:</strong> <span id="precio-base"><?= number_format((float) $producto->getPrecio(), 2, ',', '.') ?></span> €</p>
 
-<!-- Formulario para personalizar ingredientes y añadir al pedido/carrito -->
 <form action="?controller=pedido&action=addItem" method="POST">
     <input type="hidden" name="producto_id" value="<?= (int) $producto->getId() ?>">
 
@@ -13,7 +12,6 @@
         <?php foreach ($ingredientesDisponibles as $ing): ?>
             <div>
                 <label>
-                    <!-- Se marca si está en la receta base del producto -->
                     <input type="checkbox" name="ingredientes[]" value="<?= (int) $ing->getId() ?>"
                         data-precio="<?= (float) $ing->getPrecio_extra() ?>"
                         <?= in_array($ing->getId(), $ingredientesAsociados) ? 'checked' : '' ?>>
