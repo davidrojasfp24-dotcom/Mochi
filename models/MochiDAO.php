@@ -69,9 +69,6 @@ class MochiDAO
         $activo = $producto->getActivo();
         
         $imagen = $producto->getImagen();
-        if ($imagen === "") {
-            $imagen = null;
-        }
 
         $stmt->bind_param("issdsi", $categoria_id, $nombre, $descripcion, $precio, $imagen, $activo);
         $stmt->execute();
@@ -83,7 +80,11 @@ class MochiDAO
     public static function update($producto)
     {
         $con = DataBase::connect();
-        $stmt = $con->prepare("UPDATE productos SET (categoria_id, nombre, descripcion, precio, imagen, activo) WHERE id = ?");
+        $stmt = $con->prepare(
+            "UPDATE productos 
+             SET categoria_id = ?, nombre = ?, descripcion = ?, precio = ?, imagen = ?, activo = ? 
+             WHERE id = ?"
+        );
 
         $categoria_id = $producto->getCategoria_id();
         $nombre = $producto->getNombre();
@@ -93,8 +94,7 @@ class MochiDAO
         $activo = $producto->getActivo();
         $id = $producto->getId();
 
-        // Tipos: i (int), s (string), s (string), d (double), s (string), i (int) -> "issdsi"
-        $stmt->bind_param("issdsi", $categoria_id, $nombre, $descripcion, $precio, $imagen, $activo);
+        $stmt->bind_param("issdsii", $categoria_id, $nombre, $descripcion, $precio, $imagen, $activo, $id);
         $stmt->execute();
 
         $stmt->close();
