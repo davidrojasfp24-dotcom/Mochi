@@ -242,7 +242,7 @@ class carritoController
             exit;
         }
 
-        if (empty($_SESSION['carrito_items'])) {
+        if (empty($_SESSION['carrito_items']) || !is_array($_SESSION['carrito_items'])) {
             $_SESSION['carrito_error'] = 'Tu cesta está vacía.';
             header('Location: index.php?controller=carrito&action=ver');
             exit;
@@ -256,7 +256,7 @@ class carritoController
         }
 
         $lineas = [];
-        $totalPedido = 0.0;
+        $subtotalPedido = 0.0;
 
         foreach ($_SESSION['carrito_items'] as $item) {
             if (!is_array($item) || !is_array($item['detalle'] ?? null)) {
@@ -270,22 +270,27 @@ class carritoController
             $nombreProducto = (string) ($detalle['nombre_producto'] ?? '');
             $cantidad = max(1, (int) ($detalle['cantidad'] ?? 1));
             $precioUnitario = round((float) ($detalle['precio_unitario'] ?? 0), 2);
-            $subtotal = round($precioUnitario * $cantidad, 2);
+            $subtotalLinea = round($precioUnitario * $cantidad, 2);
 
-            if ($productoId <= 0 || $nombreProducto === '' || count($ingredientes) < self::MIN_INGREDIENTES || count($ingredientes) > self::MAX_INGREDIENTES) {
+            if (
+                $productoId <= 0 ||
+                $nombreProducto === '' ||
+                count($ingredientes) < self::MIN_INGREDIENTES ||
+                count($ingredientes) > self::MAX_INGREDIENTES
+            ) {
                 $_SESSION['carrito_error'] = 'Hay un producto en la cesta con datos o ingredientes no válidos.';
                 header('Location: index.php?controller=carrito&action=ver');
                 exit;
             }
 
-            $totalPedido = round($totalPedido + $subtotal, 2);
+            $subtotalPedido = round($subtotalPedido + $subtotalLinea, 2);
 
             $lineas[] = [
                 'producto_id' => $productoId,
                 'nombre_producto' => $nombreProducto,
                 'precio_unitario' => $precioUnitario,
                 'cantidad' => $cantidad,
-                'subtotal' => $subtotal,
+                'subtotal' => $subtotalLinea,
                 'ingredientes' => $ingredientes,
             ];
         }
@@ -296,58 +301,140 @@ class carritoController
             exit;
         }
 
+        $uid = (int) $usuarioId;
+        $estado = 'pendiente';
+        $descuento = 0.00;
+        $totalPedido = round(max(0.0, $subtotalPedido - $descuento), 2);
+        $metodoPago = isset($_POST['metodo_pago']) && trim((string) $_POST['metodo_pago']) !== ''
+            ? trim((string) $_POST['metodo_pago'])
+            : 'efectivo';
+        $estadoPago = 'pendiente';
+
+        $con = null;
+
         try {
-            $pdo = $this->obtenerConexionPDO();
-            $pdo->beginTransaction();
+            $con = DataBase::connect();
+            if (!($con instanceof mysqli)) {
+                throw new RuntimeException('DataBase::connect() no devolvió una conexión mysqli válida.');
+            }
 
-            $stmtPedido = $pdo->prepare(
-                "INSERT INTO pedidos (usuario_id, total, fecha_pedido) VALUES (:usuario_id, :total, NOW())"
-            );
-            $stmtPedido->execute([
-                ':usuario_id' => (int) $usuarioId,
-                ':total' => $totalPedido,
-            ]);
-            $pedidoId = (int) $pdo->lastInsertId();
+            $con->begin_transaction();
 
-            $stmtDetalle = $pdo->prepare(
-                "INSERT INTO pedido_detalle (pedido_id, producto_id, nombre_producto, precio_unitario, cantidad, subtotal)
-                 VALUES (:pedido_id, :producto_id, :nombre_producto, :precio_unitario, :cantidad, :subtotal)"
+            // 1. Insertar cabecera del pedido
+            $stmtPedido = $con->prepare(
+                "INSERT INTO pedidos (
+                usuario_id,
+                estado,
+                fecha_pedido,
+                subtotal,
+                descuento,
+                total,
+                metodo_pago,
+                estado_pago
+            ) VALUES (?, ?, NOW(), ?, ?, ?, ?, ?)"
             );
+            if (!$stmtPedido) {
+                throw new RuntimeException('Error preparando INSERT en pedidos: ' . $con->error);
+            }
 
-            $stmtIng = $pdo->prepare(
-                "INSERT INTO pedido_detalle_ingrediente (pedido_detalle_id, ingrediente_id, nombre_ingrediente, precio_extra, accion)
-                 VALUES (:pedido_detalle_id, :ingrediente_id, :nombre_ingrediente, :precio_extra, :accion)"
+            $stmtPedido->bind_param(
+                'isdddss',
+                $uid,
+                $estado,
+                $subtotalPedido,
+                $descuento,
+                $totalPedido,
+                $metodoPago,
+                $estadoPago
             );
+            if (!$stmtPedido->execute()) {
+                throw new RuntimeException('Error ejecutando INSERT en pedidos: ' . $stmtPedido->error);
+            }
+
+            $pedidoId = (int) $con->insert_id;
+            $stmtPedido->close();
+
+            // 2. Insertar líneas de pedido_detalle
+            $stmtDetalle = $con->prepare(
+                "INSERT INTO pedido_detalle (
+                pedido_id,
+                producto_id,
+                nombre_producto,
+                precio_unitario,
+                cantidad,
+                subtotal
+            ) VALUES (?, ?, ?, ?, ?, ?)"
+            );
+            if (!$stmtDetalle) {
+                throw new RuntimeException('Error preparando INSERT en pedido_detalle: ' . $con->error);
+            }
+
+            // 3. Insertar ingredientes de pedido_detalle_ingrediente
+            $stmtIng = $con->prepare(
+                "INSERT INTO pedido_detalle_ingrediente (
+                pedido_detalle_id,
+                ingrediente_id,
+                nombre_ingrediente,
+                precio_extra,
+                accion
+            ) VALUES (?, ?, ?, ?, ?)"
+            );
+            if (!$stmtIng) {
+                throw new RuntimeException('Error preparando INSERT en pedido_detalle_ingrediente: ' . $con->error);
+            }
 
             foreach ($lineas as $linea) {
-                $stmtDetalle->execute([
-                    ':pedido_id' => $pedidoId,
-                    ':producto_id' => $linea['producto_id'],
-                    ':nombre_producto' => $linea['nombre_producto'],
-                    ':precio_unitario' => $linea['precio_unitario'],
-                    ':cantidad' => $linea['cantidad'],
-                    ':subtotal' => $linea['subtotal'],
-                ]);
-                $pedidoDetalleId = (int) $pdo->lastInsertId();
+                $prodId = (int) $linea['producto_id'];
+                $nomProd = (string) $linea['nombre_producto'];
+                $precioUd = (float) $linea['precio_unitario'];
+                $cant = (int) $linea['cantidad'];
+                $subLinea = (float) $linea['subtotal'];
+
+                $stmtDetalle->bind_param(
+                    'iisdid',
+                    $pedidoId,
+                    $prodId,
+                    $nomProd,
+                    $precioUd,
+                    $cant,
+                    $subLinea
+                );
+                if (!$stmtDetalle->execute()) {
+                    throw new RuntimeException('Error ejecutando INSERT en pedido_detalle: ' . $stmtDetalle->error);
+                }
+
+                $pedidoDetalleId = (int) $con->insert_id;
 
                 foreach ($linea['ingredientes'] as $ing) {
-                    $stmtIng->execute([
-                        ':pedido_detalle_id' => $pedidoDetalleId,
-                        ':ingrediente_id' => (int) ($ing['ingrediente_id'] ?? 0),
-                        ':nombre_ingrediente' => (string) ($ing['nombre_ingrediente'] ?? ''),
-                        ':precio_extra' => round((float) ($ing['precio_extra'] ?? 0), 2),
-                        ':accion' => (string) ($ing['accion'] ?? 'anadir'),
-                    ]);
+                    $ingId = (int) ($ing['ingrediente_id'] ?? 0);
+                    $nomIng = (string) ($ing['nombre_ingrediente'] ?? '');
+                    $precioExtra = round((float) ($ing['precio_extra'] ?? 0), 2);
+                    $accion = (string) ($ing['accion'] ?? 'anadir');
+
+                    $stmtIng->bind_param(
+                        'iisds',
+                        $pedidoDetalleId,
+                        $ingId,
+                        $nomIng,
+                        $precioExtra,
+                        $accion
+                    );
+                    if (!$stmtIng->execute()) {
+                        throw new RuntimeException('Error ejecutando INSERT en pedido_detalle_ingrediente: ' . $stmtIng->error);
+                    }
                 }
             }
 
-            $pdo->commit();
+            $stmtDetalle->close();
+            $stmtIng->close();
+
+            $con->commit();
 
             $_SESSION['carrito_items'] = [];
             $_SESSION['carrito_exito'] = 'Pedido #' . $pedidoId . ' guardado correctamente.';
         } catch (Throwable $e) {
-            if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
-                $pdo->rollBack();
+            if ($con instanceof mysqli) {
+                $con->rollback();
             }
             error_log('Error al tramitar pedido: ' . $e->getMessage());
             $_SESSION['carrito_error'] = 'No se pudo guardar el pedido.';

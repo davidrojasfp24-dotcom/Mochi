@@ -4,6 +4,7 @@ include_once("models/MochiDAO.php");
 include_once("models/Mochi.php");
 include_once("models/IngredienteDAO.php");
 include_once("models/Ingrediente.php");
+include_once("models/OfertaDAO.php");
 
 class productoController
 {
@@ -21,9 +22,27 @@ class productoController
         }
     }
 
+    private function obtenerInfoPrecioConOferta(int $productoId, float $precioBase): array
+    {
+        $ofertasVigentes = OfertaDAO::getVigentesPorProducto($productoId);
+        return OfertaDAO::calcularPrecioConOferta($precioBase, $ofertasVigentes);
+    }
+
     public function index(): void
     {
         $productos = MochiDAO::getAll();
+        $preciosOferta = [];
+
+        if (is_array($productos)) {
+            foreach ($productos as $prod) {
+                $prodId = (int) $prod->getId();
+                $preciosOferta[$prodId] = $this->obtenerInfoPrecioConOferta(
+                    $prodId,
+                    (float) $prod->getPrecio()
+                );
+            }
+        }
+
         $view = "views/productos/listado.php";
         include_once 'views/main.php';
     }
@@ -95,6 +114,7 @@ class productoController
 
         $ingredientesDisponibles = IngredienteDAO::getAll();
         $ingredientesAsociados = MochiDAO::getIngredientesIdsByProductoId($id);
+        $infoPrecio = $this->obtenerInfoPrecioConOferta($id, (float) $producto->getPrecio());
 
         $errorPedido = $_SESSION['pedido_error'] ?? null;
         $mensajePedido = $_SESSION['pedido_mensaje'] ?? null;
@@ -180,13 +200,16 @@ class productoController
             ];
         }
 
-        $precioBase = (float) $producto->getPrecio();
+        $infoPrecio = $this->obtenerInfoPrecioConOferta($productoId, (float) $producto->getPrecio());
+        $precioBase = $infoPrecio['precio_final'];
         $precioUnitario = $precioBase + $precioExtras;
 
         $_SESSION['pedido'][] = [
             'producto_id' => (int) $producto->getId(),
             'nombre' => $producto->getNombre(),
             'precio_base' => $precioBase,
+            'precio_original' => $infoPrecio['precio_original'],
+            'oferta' => $infoPrecio['oferta'],
             'precio_extras' => $precioExtras,
             'precio_unitario' => $precioUnitario,
             'ingredientes' => $ingredientesSeleccionados,
@@ -204,6 +227,23 @@ class productoController
 
         if ($metodo === "GET") {
             $productos = MochiDAO::getAllJson();
+
+            if (is_array($productos)) {
+                foreach ($productos as &$prod) {
+                    if (isset($prod['id']) && is_numeric($prod['id'])) {
+                        $prodId = (int) $prod['id'];
+                        $precioBase = isset($prod['precio']) ? (float) $prod['precio'] : 0.0;
+                        $infoPrecio = $this->obtenerInfoPrecioConOferta($prodId, $precioBase);
+
+                        $prod['precio_original'] = $infoPrecio['precio_original'];
+                        $prod['precio_final'] = $infoPrecio['precio_final'];
+                        $prod['precio'] = $infoPrecio['precio_final'];
+                        $prod['oferta'] = $infoPrecio['oferta'];
+                    }
+                }
+                unset($prod);
+            }
+
             echo json_encode($productos);
         } elseif ($metodo === "DELETE") {
             $datos = json_decode(file_get_contents('php://input'), true);
