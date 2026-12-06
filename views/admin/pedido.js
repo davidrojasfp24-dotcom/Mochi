@@ -16,20 +16,22 @@
     let pedidosCache = [];
 
     function mostrarMensaje(texto, tipo = 'exito') {
-        if (!alertaBox) {
+        const box = document.getElementById('alerta-pedido') || alertaBox;
+        if (!box) {
             return;
         }
-        alertaBox.textContent = texto;
-        alertaBox.className = tipo === 'error' ? 'alerta-error' : 'alerta-exito';
-        alertaBox.style.display = 'block';
+        box.textContent = texto;
+        box.className = tipo === 'error' ? 'alerta-error' : 'alerta-exito';
+        box.style.display = 'block';
     }
 
     function ocultarMensaje() {
-        if (!alertaBox) {
+        const box = document.getElementById('alerta-pedido') || alertaBox;
+        if (!box) {
             return;
         }
-        alertaBox.textContent = '';
-        alertaBox.style.display = 'none';
+        box.textContent = '';
+        box.style.display = 'none';
     }
 
     function escapeHtml(valor) {
@@ -44,6 +46,57 @@
     function formatearPrecio(valor) {
         const num = Number(valor ?? 0);
         return Number.isFinite(num) ? `${num.toFixed(2)} €` : '0.00 €';
+    }
+
+    function obtenerTextoUsuario(pedido) {
+        const id = pedido.usuario_id ?? '';
+        const nombre = pedido.usuario_nombre ?? pedido.nombre_usuario ?? pedido.usuario?.nombre ?? '';
+        const email = pedido.usuario_email ?? pedido.email_usuario ?? pedido.usuario?.email ?? '';
+
+        if (nombre && email) {
+            return `#${id} - ${nombre} (${email})`;
+        }
+        if (nombre) {
+            return `#${id} - ${nombre}`;
+        }
+        if (email) {
+            return `#${id} - ${email}`;
+        }
+        return `#${id}`;
+    }
+
+    function coincideFiltroUsuario(pedido, terminoRaw) {
+        const termino = String(terminoRaw ?? '').trim().toLowerCase();
+        if (termino === '') {
+            return true;
+        }
+
+        const campos = [
+            pedido.usuario_id,
+            pedido.usuario_nombre,
+            pedido.nombre_usuario,
+            pedido.usuario_email,
+            pedido.email_usuario,
+            pedido.usuario?.nombre,
+            pedido.usuario?.email
+        ];
+
+        return campos.some((val) => val !== undefined && val !== null && String(val).toLowerCase().includes(termino));
+    }
+
+    function aplicarFiltro() {
+        const inputActual = document.getElementById('filtro-usuario-pedido');
+        const termino = inputActual ? inputActual.value : '';
+        const filtrados = pedidosCache.filter((p) => coincideFiltroUsuario(p, termino));
+
+        const bodyActual = document.getElementById('pedidos-tbody') || document.getElementById('pedidos') || tablaBody;
+        const contActual = document.getElementById('pedidos-contenedor') || document.getElementById('seccion-pedido') || contenedor;
+
+        if (bodyActual) {
+            renderizarEnTablaExistente(filtrados, bodyActual);
+        } else if (contActual) {
+            renderizarEnContenedor(filtrados, contActual);
+        }
     }
 
     function construirSelectEstado(pedido) {
@@ -130,31 +183,35 @@
         `;
     }
 
-    function renderizarEnContenedor(pedidos) {
-        if (!contenedor) {
+    function renderizarEnContenedor(pedidos, targetContenedor = contenedor) {
+        if (!targetContenedor) {
             return;
         }
 
-        const tituloPrevio = contenedor.querySelector('h2');
-        const alertaPrevio = contenedor.querySelector('#alerta-pedido');
-        contenedor.innerHTML = '';
+        const tituloPrevio = targetContenedor.querySelector('h2');
+        const alertaPrevio = targetContenedor.querySelector('#alerta-pedido');
+        const filtroPrevio = targetContenedor.querySelector('.filtro-pedidos-usuario');
+        targetContenedor.innerHTML = '';
 
         if (tituloPrevio) {
-            contenedor.appendChild(tituloPrevio);
+            targetContenedor.appendChild(tituloPrevio);
         }
         if (alertaPrevio) {
-            contenedor.appendChild(alertaPrevio);
+            targetContenedor.appendChild(alertaPrevio);
         } else if (!alertaBox) {
             const nuevaAlerta = document.createElement('div');
             nuevaAlerta.id = 'alerta-pedido';
             nuevaAlerta.style.display = 'none';
-            contenedor.appendChild(nuevaAlerta);
+            targetContenedor.appendChild(nuevaAlerta);
+        }
+        if (filtroPrevio) {
+            targetContenedor.appendChild(filtroPrevio);
         }
 
         if (!pedidos.length) {
             const vacio = document.createElement('p');
-            vacio.textContent = 'No hay pedidos registrados.';
-            contenedor.appendChild(vacio);
+            vacio.textContent = 'No hay pedidos que coincidan con el filtro.';
+            targetContenedor.appendChild(vacio);
             return;
         }
 
@@ -163,7 +220,7 @@
             <thead>
                 <tr>
                     <th>ID</th>
-                    <th>Usuario ID</th>
+                    <th>Usuario</th>
                     <th>Fecha</th>
                     <th>Subtotal</th>
                     <th>Descuento</th>
@@ -185,7 +242,7 @@
             const tr = document.createElement('tr');
             tr.innerHTML = `
                 <td>${escapeHtml(pedido.id)}</td>
-                <td>${escapeHtml(pedido.usuario_id)}</td>
+                <td>${escapeHtml(obtenerTextoUsuario(pedido))}</td>
                 <td>${escapeHtml(pedido.fecha_pedido ?? '-')}</td>
                 <td>${escapeHtml(formatearPrecio(pedido.subtotal))}</td>
                 <td>${escapeHtml(formatearPrecio(pedido.descuento))}</td>
@@ -217,19 +274,19 @@
             seccionDetalles.appendChild(wrapperDetalle.firstElementChild);
         });
 
-        contenedor.appendChild(tabla);
-        contenedor.appendChild(seccionDetalles);
+        targetContenedor.appendChild(tabla);
+        targetContenedor.appendChild(seccionDetalles);
     }
 
-    function renderizarEnTablaExistente(pedidos) {
-        if (!tablaBody) {
+    function renderizarEnTablaExistente(pedidos, targetBody = tablaBody) {
+        if (!targetBody) {
             return;
         }
 
-        tablaBody.innerHTML = '';
+        targetBody.innerHTML = '';
 
         if (!pedidos.length) {
-            tablaBody.innerHTML = '<tr><td colspan="9">No hay pedidos registrados.</td></tr>';
+            targetBody.innerHTML = '<tr><td colspan="9">No hay pedidos que coincidan con el filtro.</td></tr>';
             return;
         }
 
@@ -238,7 +295,7 @@
             const tr = document.createElement('tr');
             tr.innerHTML = `
                 <td>${escapeHtml(pedido.id)}</td>
-                <td>${escapeHtml(pedido.usuario_id)}</td>
+                <td>${escapeHtml(obtenerTextoUsuario(pedido))}</td>
                 <td>${escapeHtml(pedido.fecha_pedido ?? '-')}</td>
                 <td>${escapeHtml(formatearPrecio(pedido.subtotal))}</td>
                 <td>${escapeHtml(formatearPrecio(pedido.descuento))}</td>
@@ -282,8 +339,8 @@
                 }
             });
 
-            tablaBody.appendChild(tr);
-            tablaBody.appendChild(trDetalle);
+            targetBody.appendChild(tr);
+            targetBody.appendChild(trDetalle);
         });
     }
 
@@ -307,19 +364,14 @@
 
     function renderizarPedidos(pedidos) {
         pedidosCache = Array.isArray(pedidos) ? pedidos : [];
-
-        if (tablaBody) {
-            renderizarEnTablaExistente(pedidosCache);
-            return;
-        }
-
-        if (contenedor) {
-            renderizarEnContenedor(pedidosCache);
-        }
+        aplicarFiltro();
     }
 
     async function cargarPedidos() {
-        if (!tablaBody && !contenedor) {
+        const bodyActual = document.getElementById('pedidos-tbody') || document.getElementById('pedidos') || tablaBody;
+        const contActual = document.getElementById('pedidos-contenedor') || document.getElementById('seccion-pedido') || contenedor;
+
+        if (!bodyActual && !contActual) {
             console.warn('No se encontró contenedor ni tabla de pedidos en el DOM.');
             return;
         }
@@ -377,6 +429,25 @@
             mostrarMensaje('Error de red al actualizar el estado del pedido.', 'error');
         }
     }
+
+    document.addEventListener('input', (ev) => {
+        if (ev.target && ev.target.id === 'filtro-usuario-pedido') {
+            aplicarFiltro();
+        }
+    });
+
+    document.addEventListener('click', (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest('#btn-limpiar-filtro-pedido') : null;
+        if (!btn) {
+            return;
+        }
+        const inputActual = document.getElementById('filtro-usuario-pedido');
+        if (inputActual) {
+            inputActual.value = '';
+            inputActual.focus();
+        }
+        aplicarFiltro();
+    });
 
     window.cargarPedidos = cargarPedidos;
 

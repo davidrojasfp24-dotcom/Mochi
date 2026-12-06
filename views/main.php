@@ -6,7 +6,17 @@ if (session_status() === PHP_SESSION_NONE) {
 $usuarioLogueado = isset($_SESSION['usuario_id']);
 $usuarioNombre = $_SESSION['usuario_nombre'] ?? '';
 $usuarioRol = $_SESSION['usuario_rol'] ?? '';
-$tituloPagina = $pageTitle ?? 'Daw2mvc';
+$tituloPagina = $pageTitle ?? 'Mochi';
+
+$rutaNav = 'views/nav/nav_casual.php';
+if ($usuarioLogueado) {
+    $rutaNav = ($usuarioRol === 'admin')
+        ? 'views/nav/nav_admin.php'
+        : 'views/nav/nav_logged.php';
+}
+
+$vistaPredeterminada = 'views/home/index.php';
+$vistaActual = (!empty($view) && file_exists($view)) ? $view : $vistaPredeterminada;
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -15,9 +25,9 @@ $tituloPagina = $pageTitle ?? 'Daw2mvc';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= htmlspecialchars($tituloPagina, ENT_QUOTES, 'UTF-8') ?></title>
+    <link rel="stylesheet" href="views/nav/nav_styles.css">
     <style>
         body { font-family: system-ui, sans-serif; margin: 2rem; line-height: 1.5; }
-        nav { margin-bottom: 1.5rem; padding-bottom: 0.75rem; border-bottom: 1px solid #ddd; }
         table { border-collapse: collapse; width: 100%; max-width: 640px; }
         th, td { border: 1px solid #ccc; padding: 0.5rem 0.75rem; text-align: left; }
         th { background: #f4f4f4; }
@@ -29,23 +39,17 @@ $tituloPagina = $pageTitle ?? 'Daw2mvc';
 </head>
 
 <body>
-    <nav>
-        <a href="index.php?controller=producto">Productos</a>
-        <?php if ($usuarioRol === 'admin'): ?>
-            <a href="index.php?controller=admin">Panel Admin</a>
-        <?php endif; ?>
-
-        <?php if ($usuarioLogueado): ?>
-            <span>Hola, <?= htmlspecialchars($usuarioNombre, ENT_QUOTES, 'UTF-8') ?></span>
-            <a href="index.php?controller=usuario&action=cerrarSesion">Cerrar sesión</a>
-        <?php else: ?>
-            <a href="index.php?controller=usuario&action=login">Iniciar sesión</a>
-        <?php endif; ?>
-    </nav>
+    <?php
+    if (file_exists($rutaNav)) {
+        include_once $rutaNav;
+    } else {
+        echo "<p>Barra de navegación no encontrada.</p>";
+    }
+    ?>
 
     <?php
-    if (!empty($view) && file_exists($view)) {
-        include_once $view;
+    if (file_exists($vistaActual)) {
+        include_once $vistaActual;
     } else {
         echo "<p>Vista no encontrada.</p>";
     }
