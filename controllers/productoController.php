@@ -7,21 +7,34 @@ include_once("models/Ingrediente.php");
 
 class productoController
 {
+    private const MIN_INGREDIENTES = 1;
+    private const MAX_INGREDIENTES = 10;
 
-    public function index()
+    private function asegurarSesion(): void
+    {
+        if (session_status() === PHP_SESSION_NONE) {
+            session_start();
+        }
+
+        if (!isset($_SESSION['pedido']) || !is_array($_SESSION['pedido'])) {
+            $_SESSION['pedido'] = [];
+        }
+    }
+
+    public function index(): void
     {
         $productos = MochiDAO::getAll();
         $view = "views/productos/listado.php";
         include_once 'views/main.php';
     }
 
-    public function create()
+    public function create(): void
     {
         $view = "views/productos/create.php";
         include_once 'views/main.php';
     }
 
-    public function store()
+    public function store(): void
     {
         $categoria_id = isset($_POST['categoria_id']) ? trim($_POST['categoria_id']) : '';
         $nombre = isset($_POST['nombre']) ? trim($_POST['nombre']) : '';
@@ -51,7 +64,7 @@ class productoController
         exit;
     }
 
-    public function destroy()
+    public function destroy(): void
     {
         if (!isset($_GET['id']) || !ctype_digit((string) $_GET['id'])) {
             header('Location:?controller=producto');
@@ -63,8 +76,10 @@ class productoController
         exit;
     }
 
-    public function show()
+    public function show(): void
     {
+        $this->asegurarSesion();
+
         if (!isset($_GET['id']) || !ctype_digit((string) $_GET['id'])) {
             header('Location:?controller=producto');
             exit;
@@ -81,19 +96,116 @@ class productoController
         $ingredientesDisponibles = IngredienteDAO::getAll();
         $ingredientesAsociados = MochiDAO::getIngredientesIdsByProductoId($id);
 
+        $errorPedido = $_SESSION['pedido_error'] ?? null;
+        $mensajePedido = $_SESSION['pedido_mensaje'] ?? null;
+        unset($_SESSION['pedido_error'], $_SESSION['pedido_mensaje']);
+
         $view = "views/productos/show.php";
         include_once 'views/main.php';
     }
 
-    public function api()
+    public function addItem(): void
     {
+        $this->asegurarSesion();
 
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: index.php?controller=producto');
+            exit;
+        }
+
+        $productoId = isset($_POST['producto_id']) && ctype_digit((string) $_POST['producto_id'])
+            ? (int) $_POST['producto_id']
+            : 0;
+
+        if ($productoId <= 0) {
+            $_SESSION['pedido_error'] = 'Producto no válido.';
+            header('Location: index.php?controller=producto');
+            exit;
+        }
+
+        $producto = MochiDAO::getById($productoId);
+        if ($producto === null) {
+            $_SESSION['pedido_error'] = 'El producto seleccionado no existe.';
+            header('Location: index.php?controller=producto');
+            exit;
+        }
+
+        $ingredientesRaw = isset($_POST['ingredientes']) && is_array($_POST['ingredientes'])
+            ? $_POST['ingredientes']
+            : [];
+
+        $ingredientesIds = [];
+        foreach ($ingredientesRaw as $ingId) {
+            if (is_scalar($ingId) && ctype_digit((string) $ingId)) {
+                $idInt = (int) $ingId;
+                if ($idInt > 0 && !in_array($idInt, $ingredientesIds, true)) {
+                    $ingredientesIds[] = $idInt;
+                }
+            }
+        }
+
+        $numIngredientes = count($ingredientesIds);
+        if ($numIngredientes < self::MIN_INGREDIENTES || $numIngredientes > self::MAX_INGREDIENTES) {
+            $_SESSION['pedido_error'] = 'Debes seleccionar entre ' . self::MIN_INGREDIENTES . ' y ' . self::MAX_INGREDIENTES . ' ingredientes.';
+            header('Location: index.php?controller=producto&action=show&id=' . $productoId);
+            exit;
+        }
+
+        $todosIngredientes = IngredienteDAO::getAll();
+        $ingredientesPorId = [];
+        if (is_array($todosIngredientes)) {
+            foreach ($todosIngredientes as $ing) {
+                $ingredientesPorId[(int) $ing->getId()] = $ing;
+            }
+        }
+
+        $ingredientesSeleccionados = [];
+        $precioExtras = 0.0;
+
+        foreach ($ingredientesIds as $idBuscado) {
+            if (!isset($ingredientesPorId[$idBuscado])) {
+                $_SESSION['pedido_error'] = 'Uno de los ingredientes seleccionados no es válido.';
+                header('Location: index.php?controller=producto&action=show&id=' . $productoId);
+                exit;
+            }
+
+            $ingObj = $ingredientesPorId[$idBuscado];
+            $extra = (float) $ingObj->getPrecio_extra();
+            $precioExtras += $extra;
+
+            $ingredientesSeleccionados[] = [
+                'id' => (int) $ingObj->getId(),
+                'nombre' => $ingObj->getNombre(),
+                'precio_extra' => $extra,
+            ];
+        }
+
+        $precioBase = (float) $producto->getPrecio();
+        $precioUnitario = $precioBase + $precioExtras;
+
+        $_SESSION['pedido'][] = [
+            'producto_id' => (int) $producto->getId(),
+            'nombre' => $producto->getNombre(),
+            'precio_base' => $precioBase,
+            'precio_extras' => $precioExtras,
+            'precio_unitario' => $precioUnitario,
+            'ingredientes' => $ingredientesSeleccionados,
+        ];
+
+        $_SESSION['pedido_mensaje'] = 'Producto añadido al pedido (mín. 1, máx. 10 ingredientes).';
+        header('Location: index.php?controller=producto&action=show&id=' . $productoId);
+        exit;
+    }
+
+    public function api(): void
+    {
         header('Content-Type: application/json; charset=utf-8');
         $metodo = $_SERVER['REQUEST_METHOD'];
-        if ($metodo == "GET") {
+
+        if ($metodo === "GET") {
             $productos = MochiDAO::getAllJson();
             echo json_encode($productos);
-        } else if ($metodo == "DELETE") {
+        } elseif ($metodo === "DELETE") {
             $datos = json_decode(file_get_contents('php://input'), true);
             if (!isset($datos['id']) || !ctype_digit((string) $datos['id'])) {
                 http_response_code(400);
@@ -103,7 +215,7 @@ class productoController
             MochiDAO::destroy((int) $datos['id']);
             http_response_code(200);
             echo json_encode(["mensaje" => "Eliminado"]);
-        } else if ($metodo == "POST") {
+        } elseif ($metodo === "POST") {
             $datos = json_decode(file_get_contents('php://input'), true);
 
             if (!is_array($datos)) {
@@ -138,7 +250,7 @@ class productoController
             MochiDAO::store($producto);
             http_response_code(201);
             echo json_encode(["mensaje" => "Creado"]);
-        } else if ($metodo == "PUT") {
+        } elseif ($metodo === "PUT") {
             error_log("PUT recibido");
             $raw = file_get_contents('php://input');
             error_log("PUT raw: " . $raw);
