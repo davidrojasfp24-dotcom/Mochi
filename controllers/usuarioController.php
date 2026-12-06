@@ -175,4 +175,160 @@ class usuarioController
         header('Location: index.php?controller=usuario&action=login');
         exit;
     }
+
+    public function api(): void
+    {
+        header('Content-Type: application/json; charset=utf-8');
+        $metodo = $_SERVER['REQUEST_METHOD'];
+
+        if ($metodo === "GET") {
+            if (isset($_GET['id'])) {
+                if (!ctype_digit((string) $_GET['id'])) {
+                    http_response_code(400);
+                    echo json_encode(["error" => "ID no válido"]);
+                    return;
+                }
+
+                $usuario = UsuarioDAO::getById((int) $_GET['id']);
+                if ($usuario === null) {
+                    http_response_code(404);
+                    echo json_encode(["error" => "Usuario no encontrado"]);
+                    return;
+                }
+
+                echo json_encode([
+                    "id"               => $usuario->getId(),
+                    "nombre"           => $usuario->getNombre(),
+                    "email"            => $usuario->getEmail(),
+                    "telefono"         => $usuario->getTelefono(),
+                    "direccion"        => $usuario->getDireccion(),
+                    "fecha_nacimiento" => $usuario->getFecha_nacimiento(),
+                    "rol"              => $usuario->getRol(),
+                ]);
+                return;
+            }
+
+            $usuarios = UsuarioDAO::getAll();
+            $resultado = [];
+
+            if (is_array($usuarios)) {
+                foreach ($usuarios as $u) {
+                    $resultado[] = [
+                        "id"               => $u->getId(),
+                        "nombre"           => $u->getNombre(),
+                        "email"            => $u->getEmail(),
+                        "telefono"         => $u->getTelefono(),
+                        "direccion"        => $u->getDireccion(),
+                        "fecha_nacimiento" => $u->getFecha_nacimiento(),
+                        "rol"              => $u->getRol(),
+                    ];
+                }
+            }
+
+            echo json_encode($resultado);
+        } elseif ($metodo === "DELETE") {
+            $datos = json_decode(file_get_contents('php://input'), true);
+            if (!isset($datos['id']) || !ctype_digit((string) $datos['id'])) {
+                http_response_code(400);
+                echo json_encode(["error" => "ID no válido"]);
+                return;
+            }
+
+            UsuarioDAO::destroy((int) $datos['id']);
+            http_response_code(200);
+            echo json_encode(["mensaje" => "Eliminado"]);
+        } elseif ($metodo === "POST") {
+            $datos = json_decode(file_get_contents('php://input'), true);
+
+            if (!is_array($datos)) {
+                http_response_code(400);
+                echo json_encode(["error" => "JSON no válido"]);
+                return;
+            }
+
+            $nombre           = isset($datos['nombre']) ? trim((string) $datos['nombre']) : '';
+            $email            = isset($datos['email']) ? trim((string) $datos['email']) : '';
+            $contrasena       = (string) ($datos['contrasena'] ?? $datos['password'] ?? '');
+            $telefono         = isset($datos['telefono']) && trim((string) $datos['telefono']) !== '' ? trim((string) $datos['telefono']) : null;
+            $direccion        = isset($datos['direccion']) && trim((string) $datos['direccion']) !== '' ? trim((string) $datos['direccion']) : null;
+            $fecha_nacimiento = isset($datos['fecha_nacimiento']) && trim((string) $datos['fecha_nacimiento']) !== '' ? trim((string) $datos['fecha_nacimiento']) : null;
+            $rol              = isset($datos['rol']) && trim((string) $datos['rol']) !== '' ? trim((string) $datos['rol']) : 'cliente';
+
+            if ($nombre === '' || $email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || $contrasena === '') {
+                http_response_code(400);
+                echo json_encode(["error" => "Datos no válidos"]);
+                return;
+            }
+
+            if (UsuarioDAO::getByEmail($email) !== null) {
+                http_response_code(409);
+                echo json_encode(["error" => "El email ya está registrado"]);
+                return;
+            }
+
+            $usuario = new Usuario(
+                null,
+                $nombre,
+                $email,
+                $contrasena,
+                $telefono,
+                $direccion,
+                $fecha_nacimiento,
+                $rol
+            );
+
+            UsuarioDAO::store($usuario);
+            http_response_code(201);
+            echo json_encode(["mensaje" => "Creado"]);
+        } elseif ($metodo === "PUT") {
+            error_log("PUT usuario recibido");
+            $raw = file_get_contents('php://input');
+            error_log("PUT usuario raw: " . $raw);
+            $datos = json_decode($raw, true);
+
+            if (!is_array($datos)) {
+                http_response_code(400);
+                echo json_encode(["error" => "JSON no válido"]);
+                return;
+            }
+
+            $id               = isset($datos['id']) ? trim((string) $datos['id']) : '';
+            $nombre           = isset($datos['nombre']) ? trim((string) $datos['nombre']) : '';
+            $email            = isset($datos['email']) ? trim((string) $datos['email']) : '';
+            $contrasena       = (string) ($datos['contrasena'] ?? $datos['password'] ?? '');
+            $telefono         = isset($datos['telefono']) && trim((string) $datos['telefono']) !== '' ? trim((string) $datos['telefono']) : null;
+            $direccion        = isset($datos['direccion']) && trim((string) $datos['direccion']) !== '' ? trim((string) $datos['direccion']) : null;
+            $fecha_nacimiento = isset($datos['fecha_nacimiento']) && trim((string) $datos['fecha_nacimiento']) !== '' ? trim((string) $datos['fecha_nacimiento']) : null;
+            $rol              = isset($datos['rol']) && trim((string) $datos['rol']) !== '' ? trim((string) $datos['rol']) : 'cliente';
+
+            if (
+                $id === '' || !ctype_digit($id) ||
+                $nombre === '' ||
+                $email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)
+            ) {
+                http_response_code(400);
+                echo json_encode(["error" => "Datos no válidos"]);
+                return;
+            }
+
+            $usuario = new Usuario(
+                (int) $id,
+                $nombre,
+                $email,
+                $contrasena,
+                $telefono,
+                $direccion,
+                $fecha_nacimiento,
+                $rol
+            );
+
+            UsuarioDAO::update($usuario);
+            error_log("PUT usuario actualizado ID " . $id);
+            http_response_code(200);
+            echo json_encode(["mensaje" => "Actualizado"]);
+        } else {
+            http_response_code(405);
+            echo json_encode(["error" => "Método no permitido"]);
+        }
+    }
 }

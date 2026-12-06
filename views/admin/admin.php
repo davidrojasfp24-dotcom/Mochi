@@ -2,86 +2,184 @@
     <script src="views/admin/admin.js" defer></script>
     <script src="views/admin/producto.js" defer></script>
     <script src="views/admin/oferta.js" defer></script>
+    <script src="views/admin/usuario.js" defer></script>
+    <script src="views/admin/ingrediente.js" defer></script>
 </head>
 
-<h2>Productos</h2>
-<button id="btnAgregarProducto">Agregar Producto</button>
-<input type="hidden" id="editId" name="id">
+<div class="admin-layout">
+    <aside class="admin-sidebar">
+        <nav aria-label="Secciones de administración">
+            <ul id="menu-lateral-admin">
+                <li><button type="button" class="menu-admin-btn" data-target="ingrediente">Ingrediente</button></li>
+                <li><button type="button" class="menu-admin-btn" data-target="oferta">Oferta</button></li>
+                <li><button type="button" class="menu-admin-btn" data-target="pedido">Pedido</button></li>
+                <li><button type="button" class="menu-admin-btn" data-target="producto">Producto</button></li>
+                <li><button type="button" class="menu-admin-btn" data-target="usuario">Usuario</button></li>
+            </ul>
+        </nav>
+    </aside>
 
-<form id="formAgregarProducto" style="display: none; margin: 15px 0;">
-    <input type="number" name="categoria_id" placeholder="Categoría ID" required>
-    <input type="text" name="nombre" placeholder="Nombre" required>
-    <input type="text" name="descripcion" placeholder="Descripción">
-    <input type="number" step="0.01" name="precio" placeholder="Precio" required>
-    <input type="text" name="imagen" placeholder="Imagen (ej. matcha.jpg)">
-    <label>
-        <input type="checkbox" name="activo" checked> Activo
-    </label>
-    <button type="submit">Guardar</button>
-</form>
+    <main class="admin-contenido">
+        <div id="seccion-ingrediente" class="seccion-admin" data-seccion="ingrediente" style="display: none;">
+            <h2>Ingredientes</h2>
+            <div id="ingredientes-contenedor"></div>
+        </div>
 
-<table>
-    <thead>
-        <tr>
-            <th>ID</th>
-            <th>Categoria_id</th>
-            <th>Nombre</th>
-            <th>Descripcion</th>
-            <th>Precio</th>
-            <th>Imagen</th>
-            <th>Activo</th>
-            <th>Acciones</th>
-        </tr>
-    </thead>
-    <tbody id="productos"></tbody>
-</table>
+        <div id="seccion-oferta" class="seccion-admin" data-seccion="oferta" style="display: none;">
+            <h2>Ofertas</h2>
+            <button type="button" id="btnAgregarOferta">Agregar Oferta</button>
 
-<hr>
+            <form id="formAgregarOferta" style="display: none;">
+                <input type="hidden" id="editOfertaId" name="id">
 
-<h2>Ofertas</h2>
-<button id="btnAgregarOferta">Agregar Oferta</button>
-<input type="hidden" id="editOfertaId" name="id">
+                <input type="text" name="nombre" placeholder="Nombre de la oferta" required>
+                <input type="text" name="descripcion" placeholder="Descripción">
 
-<form id="formAgregarOferta" style="display: none;">
-    <input type="hidden" id="editOfertaId" name="id">
+                <select name="tipo">
+                    <option value="porcentaje">Porcentaje</option>
+                    <option value="fijo">Fijo</option>
+                </select>
 
-    <input type="text" name="nombre" placeholder="Nombre de la oferta" required>
-    <input type="text" name="descripcion" placeholder="Descripción">
+                <input type="number" step="0.01" min="0" name="valor" placeholder="Valor" required>
+                <input type="text" name="codigo" placeholder="Código">
+                <input type="text" name="producto_id" placeholder="Producto ID (ej. 97)">
 
-    <select name="tipo">
-        <option value="porcentaje">Porcentaje</option>
-        <option value="fijo">Fijo</option>
-    </select>
+                <input type="date" name="fecha_inicio">
+                <input type="date" name="fecha_fin">
 
-    <input type="number" step="0.01" min="0" name="valor" placeholder="Valor" required>
-    <input type="text" name="codigo" placeholder="Código">
-    <input type="text" name="producto_id" placeholder="Producto ID (ej. 97)">
+                <label>
+                    <input type="checkbox" name="activa" checked> Activa
+                </label>
 
-    <input type="date" name="fecha_inicio">
-    <input type="date" name="fecha_fin">
+                <button type="submit">Guardar</button>
+            </form>
 
-    <label>
-        <input type="checkbox" name="activa" checked> Activa
-    </label>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Nombre</th>
+                        <th>Descripción</th>
+                        <th>Tipo</th>
+                        <th>Valor</th>
+                        <th>Código</th>
+                        <th>Productos</th>
+                        <th>Fecha inicio</th>
+                        <th>Fecha fin</th>
+                        <th>Activa</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="ofertas"></tbody>
+            </table>
+        </div>
 
-    <button type="submit">Guardar</button>
-</form>
+        <div id="seccion-pedido" class="seccion-admin" data-seccion="pedido" style="display: none;">
+            <h2>Pedidos</h2>
+            <div id="pedidos-contenedor"></div>
+        </div>
 
-<table>
-    <thead>
-        <tr>
-            <th>ID</th>
-            <th>Nombre</th>
-            <th>Descripción</th>
-            <th>Tipo</th>
-            <th>Valor</th>
-            <th>Código</th>
-            <th>Productos</th>
-            <th>Fecha inicio</th>
-            <th>Fecha fin</th>
-            <th>Activa</th>
-            <th>Acciones</th>
-        </tr>
-    </thead>
-    <tbody id="ofertas"></tbody>
-</table>
+        <div id="seccion-producto" class="seccion-admin" data-seccion="producto" style="display: block;">
+            <h2>Productos</h2>
+            <button type="button" id="btnAgregarProducto">Agregar Producto</button>
+            <input type="hidden" id="editId" name="id">
+
+            <form id="formAgregarProducto" style="display: none; margin: 15px 0;">
+                <input type="number" name="categoria_id" placeholder="Categoría ID" required>
+                <input type="text" name="nombre" placeholder="Nombre" required>
+                <input type="text" name="descripcion" placeholder="Descripción">
+                <input type="number" step="0.01" name="precio" placeholder="Precio" required>
+                <input type="text" name="imagen" placeholder="Imagen (ej. matcha.jpg)">
+                <label>
+                    <input type="checkbox" name="activo" checked> Activo
+                </label>
+                <button type="submit">Guardar</button>
+            </form>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Categoria_id</th>
+                        <th>Nombre</th>
+                        <th>Descripcion</th>
+                        <th>Precio</th>
+                        <th>Imagen</th>
+                        <th>Activo</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="productos"></tbody>
+            </table>
+        </div>
+
+        <div id="seccion-usuario" class="seccion-admin" data-seccion="usuario" style="display: none;">
+            <h2>Usuarios</h2>
+            <div id="alerta-usuario" style="display: none;"></div>
+            <button type="button" id="btnAgregarUsuario">Agregar Usuario</button>
+
+            <form id="formAgregarUsuario" style="display: none; margin: 15px 0;">
+                <input type="hidden" id="editUsuarioId" name="id">
+                <input type="text" name="nombre" placeholder="Nombre" required>
+                <input type="email" name="email" placeholder="Email" required>
+                <input type="password" name="contrasena" placeholder="Contraseña">
+                <input type="text" name="telefono" placeholder="Teléfono">
+                <input type="text" name="direccion" placeholder="Dirección">
+                <input type="date" name="fecha_nacimiento" placeholder="Fecha de nacimiento">
+                <select name="rol">
+                    <option value="cliente">Cliente</option>
+                    <option value="admin">Admin</option>
+                </select>
+                <button type="submit">Guardar</button>
+                <button type="button" id="btnCancelarUsuario" style="display: none;">Cancelar</button>
+            </form>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Nombre</th>
+                        <th>Email</th>
+                        <th>Teléfono</th>
+                        <th>Dirección</th>
+                        <th>Fecha nacimiento</th>
+                        <th>Rol</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="usuarios"></tbody>
+            </table>
+        </div>
+        <div id="seccion-ingrediente" class="seccion-admin" data-seccion="ingrediente" style="display: none;">
+            <h2>Ingredientes</h2>
+            <div id="alerta-ingrediente" style="display: none;"></div>
+            <button type="button" id="btnAgregarIngrediente">Agregar Ingrediente</button>
+
+            <form id="formAgregarIngrediente" style="display: none; margin: 15px 0;">
+                <input type="hidden" id="editIngredienteId" name="id">
+                <input type="text" name="nombre" placeholder="Nombre" required>
+                <input type="text" name="descripcion" placeholder="Descripción">
+                <input type="number" step="0.01" min="0" name="precio" placeholder="Precio" required>
+                <label>
+                    <input type="checkbox" name="activo" checked> Activo
+                </label>
+                <button type="submit">Guardar</button>
+                <button type="button" id="btnCancelarIngrediente" style="display: none;">Cancelar</button>
+            </form>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Nombre</th>
+                        <th>Descripción</th>
+                        <th>Precio</th>
+                        <th>Activo</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="ingredientes"></tbody>
+            </table>
+        </div>
+    </main>
+</div>
