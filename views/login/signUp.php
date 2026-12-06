@@ -1,4 +1,4 @@
-<link rel="stylesheet" href="view/login/login.css">
+<link rel="stylesheet" href="view/login/signUp.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
 <section>
     <div>
