@@ -1,17 +1,18 @@
 (() => {
     const API_URL = 'index.php?controller=ingrediente&action=api';
 
-    const tablaBody = document.getElementById('ingredientes-tbody') || document.getElementById('ingredientes');
-    const formIngrediente = document.getElementById('form-ingrediente') || document.getElementById('formAgregarIngrediente');
+    const tablaBody = document.getElementById('ingredientes') || document.getElementById('ingredientes-tbody');
+    const formIngrediente = document.getElementById('formAgregarIngrediente') || document.getElementById('form-ingrediente');
     const btnAgregar = document.getElementById('btnAgregarIngrediente');
-    const btnCancelar = document.getElementById('btn-cancelar-ingrediente') || document.getElementById('btnCancelarIngrediente');
+    const btnCancelar = document.getElementById('btnCancelarIngrediente') || document.getElementById('btn-cancelar-ingrediente');
     const alertaBox = document.getElementById('alerta-ingrediente');
 
-    const inputId = document.getElementById('ingrediente-id') || document.getElementById('editIngredienteId');
-    const inputNombre = document.getElementById('ingrediente-nombre') || formIngrediente?.elements?.namedItem('nombre');
-    const inputDescripcion = document.getElementById('ingrediente-descripcion') || formIngrediente?.elements?.namedItem('descripcion');
-    const inputPrecio = document.getElementById('ingrediente-precio') || formIngrediente?.elements?.namedItem('precio');
-    const inputActivo = document.getElementById('ingrediente-activo') || formIngrediente?.elements?.namedItem('activo');
+    const inputId = document.getElementById('editIngredienteId') || document.getElementById('ingrediente-id');
+    const inputNombre = formIngrediente?.elements?.namedItem('nombre') || document.getElementById('ingrediente-nombre');
+    const inputPrecio = formIngrediente?.elements?.namedItem('precio_extra')
+        || formIngrediente?.elements?.namedItem('precio')
+        || document.getElementById('ingrediente-precio');
+    const inputActivo = formIngrediente?.elements?.namedItem('activo') || document.getElementById('ingrediente-activo');
 
     function mostrarMensaje(texto, tipo = 'exito') {
         if (!alertaBox) return;
@@ -35,6 +36,12 @@
             .replace(/'/g, '&#039;');
     }
 
+    function parseNumero(valor) {
+        const limpio = String(valor ?? '').replace(',', '.').trim();
+        const num = Number(limpio);
+        return Number.isFinite(num) ? num : 0;
+    }
+
     function resetFormulario(ocultar = false) {
         if (!formIngrediente) return;
         formIngrediente.reset();
@@ -55,18 +62,18 @@
         tablaBody.innerHTML = '';
 
         if (!ingredientes.length) {
-            tablaBody.innerHTML = '<tr><td colspan="6">No hay ingredientes registrados.</td></tr>';
+            tablaBody.innerHTML = '<tr><td colspan="5">No hay ingredientes registrados.</td></tr>';
             return;
         }
 
         ingredientes.forEach((ing) => {
+            const precioNum = parseNumero(ing.precio_extra ?? ing.precio ?? 0);
             const activoNum = Number(ing.activo ?? 1);
             const tr = document.createElement('tr');
             tr.innerHTML = `
                 <td>${escapeHtml(ing.id)}</td>
                 <td>${escapeHtml(ing.nombre)}</td>
-                <td>${escapeHtml(ing.descripcion ?? '-')}</td>
-                <td>${escapeHtml(Number(ing.precio ?? 0).toFixed(2))} €</td>
+                <td>${escapeHtml(precioNum.toFixed(2))} €</td>
                 <td>${activoNum ? 'Sí' : 'No'}</td>
                 <td>
                     <button type="button" class="btn-editar">Editar</button>
@@ -86,8 +93,7 @@
         if (formIngrediente) formIngrediente.style.display = 'block';
         if (inputId) inputId.value = ing.id ?? '';
         if (inputNombre) inputNombre.value = ing.nombre ?? '';
-        if (inputDescripcion) inputDescripcion.value = ing.descripcion ?? '';
-        if (inputPrecio) inputPrecio.value = ing.precio ?? 0;
+        if (inputPrecio) inputPrecio.value = parseNumero(ing.precio_extra ?? ing.precio ?? 0);
 
         if (inputActivo) {
             const estaActivo = Boolean(Number(ing.activo ?? 1));
@@ -143,8 +149,7 @@
 
         const payload = {
             nombre: inputNombre ? String(inputNombre.value).trim() : '',
-            descripcion: inputDescripcion ? String(inputDescripcion.value).trim() : '',
-            precio: inputPrecio ? Number(inputPrecio.value) : 0,
+            precio_extra: inputPrecio ? parseNumero(inputPrecio.value) : 0,
             activo: activoValor
         };
 

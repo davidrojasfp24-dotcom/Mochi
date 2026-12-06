@@ -4,6 +4,7 @@
     <script src="views/admin/oferta.js" defer></script>
     <script src="views/admin/usuario.js" defer></script>
     <script src="views/admin/ingrediente.js" defer></script>
+    <script src="views/admin/pedido.js" defer></script>
 </head>
 
 <div class="admin-layout">
@@ -158,7 +159,6 @@
             <form id="formAgregarIngrediente" style="display: none; margin: 15px 0;">
                 <input type="hidden" id="editIngredienteId" name="id">
                 <input type="text" name="nombre" placeholder="Nombre" required>
-                <input type="text" name="descripcion" placeholder="Descripción">
                 <input type="number" step="0.01" min="0" name="precio" placeholder="Precio" required>
                 <label>
                     <input type="checkbox" name="activo" checked> Activo
@@ -172,13 +172,33 @@
                     <tr>
                         <th>ID</th>
                         <th>Nombre</th>
-                        <th>Descripción</th>
-                        <th>Precio</th>
+                        <th>Precio extra</th>
                         <th>Activo</th>
                         <th>Acciones</th>
                     </tr>
                 </thead>
                 <tbody id="ingredientes"></tbody>
+            </table>
+        </div>
+        <div id="seccion-pedido" class="seccion-admin" data-seccion="pedido" style="display: none;">
+            <h2>Pedidos</h2>
+            <div id="alerta-pedido" style="display: none;"></div>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Usuario ID</th>
+                        <th>Fecha</th>
+                        <th>Subtotal</th>
+                        <th>Descuento</th>
+                        <th>Total</th>
+                        <th>Pago</th>
+                        <th>Estado</th>
+                        <th>Productos</th>
+                    </tr>
+                </thead>
+                <tbody id="pedidos"></tbody>
             </table>
         </div>
     </main>

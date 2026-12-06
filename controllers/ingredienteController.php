@@ -91,7 +91,7 @@ class ingredienteController
                     }
 
                     $id = (int) $_GET['id'];
-                    $stmt = $con->prepare("SELECT * FROM ingredientes WHERE id = ? LIMIT 1");
+                    $stmt = $con->prepare("SELECT id, nombre, precio_extra, activo FROM ingredientes WHERE id = ? LIMIT 1");
                     if (!$stmt) {
                         http_response_code(500);
                         echo json_encode(["error" => "Error al preparar la consulta"]);
@@ -110,21 +110,15 @@ class ingredienteController
                         return;
                     }
 
-                    if (isset($row['id'])) {
-                        $row['id'] = (int) $row['id'];
-                    }
-                    if (isset($row['precio'])) {
-                        $row['precio'] = (float) $row['precio'];
-                    }
-                    if (isset($row['activo'])) {
-                        $row['activo'] = (int) (bool) $row['activo'];
-                    }
+                    $row['id'] = (int) $row['id'];
+                    $row['precio_extra'] = (float) $row['precio_extra'];
+                    $row['activo'] = (int) (bool) $row['activo'];
 
                     echo json_encode($row);
                     return;
                 }
 
-                $res = $con->query("SELECT * FROM ingredientes ORDER BY id ASC");
+                $res = $con->query("SELECT id, nombre, precio_extra, activo FROM ingredientes ORDER BY id ASC");
                 if (!$res) {
                     http_response_code(500);
                     echo json_encode(["error" => "Error al consultar ingredientes"]);
@@ -133,15 +127,9 @@ class ingredienteController
 
                 $ingredientes = [];
                 while ($row = $res->fetch_assoc()) {
-                    if (isset($row['id'])) {
-                        $row['id'] = (int) $row['id'];
-                    }
-                    if (isset($row['precio'])) {
-                        $row['precio'] = (float) $row['precio'];
-                    }
-                    if (isset($row['activo'])) {
-                        $row['activo'] = (int) (bool) $row['activo'];
-                    }
+                    $row['id'] = (int) $row['id'];
+                    $row['precio_extra'] = (float) $row['precio_extra'];
+                    $row['activo'] = (int) (bool) $row['activo'];
                     $ingredientes[] = $row;
                 }
                 $res->free();
@@ -186,19 +174,19 @@ class ingredienteController
                 }
 
                 $nombre = isset($datos['nombre']) ? trim((string) $datos['nombre']) : '';
-                $descripcion = isset($datos['descripcion']) ? trim((string) $datos['descripcion']) : '';
-                $precio = $datos['precio'] ?? 0;
+                $rawPrecio = $datos['precio_extra'] ?? ($datos['precio'] ?? 0);
+                $precioStr = str_replace(',', '.', trim((string) $rawPrecio));
                 $activo = isset($datos['activo']) ? (int) (bool) $datos['activo'] : 1;
 
-                if ($nombre === '' || !is_numeric($precio) || (float) $precio < 0) {
+                if ($nombre === '' || $precioStr === '' || !is_numeric($precioStr) || (float) $precioStr < 0) {
                     http_response_code(400);
                     echo json_encode(["error" => "Datos no válidos"]);
                     return;
                 }
 
-                $precioFloat = (float) $precio;
+                $precioFloat = (float) $precioStr;
                 $stmt = $con->prepare(
-                    "INSERT INTO ingredientes (nombre, descripcion, precio, activo) VALUES (?, ?, ?, ?)"
+                    "INSERT INTO ingredientes (nombre, precio_extra, activo) VALUES (?, ?, ?)"
                 );
                 if (!$stmt) {
                     http_response_code(500);
@@ -206,7 +194,7 @@ class ingredienteController
                     return;
                 }
 
-                $stmt->bind_param("ssdi", $nombre, $descripcion, $precioFloat, $activo);
+                $stmt->bind_param("sdi", $nombre, $precioFloat, $activo);
                 $stmt->execute();
                 $nuevoId = (int) $con->insert_id;
                 $stmt->close();
@@ -227,14 +215,14 @@ class ingredienteController
 
                 $id = isset($datos['id']) ? trim((string) $datos['id']) : '';
                 $nombre = isset($datos['nombre']) ? trim((string) $datos['nombre']) : '';
-                $descripcion = isset($datos['descripcion']) ? trim((string) $datos['descripcion']) : '';
-                $precio = $datos['precio'] ?? 0;
+                $rawPrecio = $datos['precio_extra'] ?? ($datos['precio'] ?? 0);
+                $precioStr = str_replace(',', '.', trim((string) $rawPrecio));
                 $activo = isset($datos['activo']) ? (int) (bool) $datos['activo'] : 1;
 
                 if (
                     $id === '' || !ctype_digit($id) ||
                     $nombre === '' ||
-                    !is_numeric($precio) || (float) $precio < 0
+                    $precioStr === '' || !is_numeric($precioStr) || (float) $precioStr < 0
                 ) {
                     http_response_code(400);
                     echo json_encode(["error" => "Datos no válidos"]);
@@ -242,10 +230,10 @@ class ingredienteController
                 }
 
                 $idInt = (int) $id;
-                $precioFloat = (float) $precio;
+                $precioFloat = (float) $precioStr;
 
                 $stmt = $con->prepare(
-                    "UPDATE ingredientes SET nombre = ?, descripcion = ?, precio = ?, activo = ? WHERE id = ?"
+                    "UPDATE ingredientes SET nombre = ?, precio_extra = ?, activo = ? WHERE id = ?"
                 );
                 if (!$stmt) {
                     http_response_code(500);
@@ -253,7 +241,7 @@ class ingredienteController
                     return;
                 }
 
-                $stmt->bind_param("ssdii", $nombre, $descripcion, $precioFloat, $activo, $idInt);
+                $stmt->bind_param("sdii", $nombre, $precioFloat, $activo, $idInt);
                 $stmt->execute();
                 $stmt->close();
 
